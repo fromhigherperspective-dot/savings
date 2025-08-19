@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monthly Budgeting App</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .user-switch {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .user-btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            background-color: #e0e0e0;
+        }
+        .user-btn.active {
+            background-color: #007bff;
+            color: white;
+        }
+        .section {
+            margin-bottom: 30px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .balance {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        .balance-item {
+            text-align: center;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+            flex: 1;
+            margin: 0 5px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            background-color: #28a745;
+            color: white;
+        }
+        .btn:hover {
+            background-color: #218838;
+        }
+        .btn-danger {
+            background-color: #dc3545;
+        }
+        .btn-danger:hover {
+            background-color: #c82333;
+        }
+        .transactions {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .transaction {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .goal-progress {
+            background-color: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+            height: 20px;
+            margin: 10px 0;
+        }
+        .goal-progress-bar {
+            height: 100%;
+            background-color: #007bff;
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        const BudgetingApp = () => {
+            const [currentUser, setCurrentUser] = useState('Nuone');
+            const [data, setData] = useState({
+                users: {
+                    Nuone: {
+                        total: 0,
+                        transactions: []
+                    },
+                    Kate: {
+                        total: 0,
+                        transactions: []
+                    }
+                },
+                grandTotal: 0,
+                goal: 150000
+            });
+
+            const [incomeAmount, setIncomeAmount] = useState('');
+            const [withdrawalAmount, setWithdrawalAmount] = useState('');
+            const [withdrawalUser, setWithdrawalUser] = useState('Nuone');
+            const [withdrawalReason, setWithdrawalReason] = useState('');
+            const [newGoal, setNewGoal] = useState('');
+
+            useEffect(() => {
+                const savedData = localStorage.getItem('budgetingAppData');
+                if (savedData) {
+                    setData(JSON.parse(savedData));
+                }
+            }, []);
+
+            useEffect(() => {
+                localStorage.setItem('budgetingAppData', JSON.stringify(data));
+            }, [data]);
+
+            const addIncome = () => {
+                if (!incomeAmount || incomeAmount <= 0) return;
+                
+                const amount = parseFloat(incomeAmount);
+                const transaction = {
+                    type: 'income',
+                    amount: amount,
+                    date: new Date().toISOString().split('T')[0]
+                };
+
+                setData(prevData => ({
+                    ...prevData,
+                    users: {
+                        ...prevData.users,
+                        [currentUser]: {
+                            ...prevData.users[currentUser],
+                            total: prevData.users[currentUser].total + amount,
+                            transactions: [...prevData.users[currentUser].transactions, transaction]
+                        }
+                    },
+                    grandTotal: prevData.grandTotal + amount
+                }));
+
+                setIncomeAmount('');
+            };
+
+            const addWithdrawal = () => {
+                if (!withdrawalAmount || withdrawalAmount <= 0 || !withdrawalReason) return;
+                
+                const amount = parseFloat(withdrawalAmount);
+                const transaction = {
+                    type: 'withdrawal',
+                    amount: amount,
+                    reason: withdrawalReason,
+                    date: new Date().toISOString().split('T')[0]
+                };
+
+                setData(prevData => ({
+                    ...prevData,
+                    users: {
+                        ...prevData.users,
+                        [withdrawalUser]: {
+                            ...prevData.users[withdrawalUser],
+                            total: prevData.users[withdrawalUser].total - amount,
+                            transactions: [...prevData.users[withdrawalUser].transactions, transaction]
+                        }
+                    },
+                    grandTotal: prevData.grandTotal - amount
+                }));
+
+                setWithdrawalAmount('');
+                setWithdrawalReason('');
+            };
+
+            const updateGoal = () => {
+                if (currentUser !== 'Nuone' || !newGoal || newGoal <= 0) return;
+                
+                setData(prevData => ({
+                    ...prevData,
+                    goal: parseFloat(newGoal)
+                }));
+                
+                setNewGoal('');
+            };
+
+            const goalProgress = Math.min((data.grandTotal / data.goal) * 100, 100);
+
+            return (
+                <div className="container">
+                    <h1>Monthly Budgeting App</h1>
+                    
+                    <div className="user-switch">
+                        <button 
+                            className={`user-btn ${currentUser === 'Nuone' ? 'active' : ''}`}
+                            onClick={() => setCurrentUser('Nuone')}
+                        >
+                            Nuone
+                        </button>
+                        <button 
+                            className={`user-btn ${currentUser === 'Kate' ? 'active' : ''}`}
+                            onClick={() => setCurrentUser('Kate')}
+                        >
+                            Kate
+                        </button>
+                    </div>
+
+                    <div className="balance">
+                        <div className="balance-item">
+                            <h3>Nuone's Balance</h3>
+                            <h2>{data.users.Nuone.total.toFixed(2)} AED</h2>
+                        </div>
+                        <div className="balance-item">
+                            <h3>Kate's Balance</h3>
+                            <h2>{data.users.Kate.total.toFixed(2)} AED</h2>
+                        </div>
+                        <div className="balance-item">
+                            <h3>Grand Total</h3>
+                            <h2>{data.grandTotal.toFixed(2)} AED</h2>
+                        </div>
+                    </div>
+
+                    <div className="section">
+                        <h3>Savings Goal Progress</h3>
+                        <p>Goal: {data.goal.toLocaleString()} AED</p>
+                        <div className="goal-progress">
+                            <div 
+                                className="goal-progress-bar" 
+                                style={{width: `${goalProgress}%`}}
+                            ></div>
+                        </div>
+                        <p>{goalProgress.toFixed(1)}% Complete</p>
+                        
+                        {currentUser === 'Nuone' && (
+                            <div>
+                                <div className="form-group">
+                                    <label>Update Goal (Nuone only):</label>
+                                    <input
+                                        type="number"
+                                        value={newGoal}
+                                        onChange={(e) => setNewGoal(e.target.value)}
+                                        placeholder="New goal amount"
+                                    />
+                                </div>
+                                <button className="btn" onClick={updateGoal}>Update Goal</button>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="section">
+                        <h3>Add Income/Savings for {currentUser}</h3>
+                        <div className="form-group">
+                            <label>Amount (AED):</label>
+                            <input
+                                type="number"
+                                value={incomeAmount}
+                                onChange={(e) => setIncomeAmount(e.target.value)}
+                                placeholder="Enter amount"
+                            />
+                        </div>
+                        <button className="btn" onClick={addIncome}>Add Income</button>
+                    </div>
+
+                    <div className="section">
+                        <h3>Record Withdrawal</h3>
+                        <div className="form-group">
+                            <label>User:</label>
+                            <select 
+                                value={withdrawalUser} 
+                                onChange={(e) => setWithdrawalUser(e.target.value)}
+                            >
+                                <option value="Nuone">Nuone</option>
+                                <option value="Kate">Kate</option>
+                            </select>
+                        </div>
+                        <div className="form-group">
+                            <label>Amount (AED):</label>
+                            <input
+                                type="number"
+                                value={withdrawalAmount}
+                                onChange={(e) => setWithdrawalAmount(e.target.value)}
+                                placeholder="Enter amount"
+                            />
+                        </div>
+                        <div className="form-group">
+                            <label>Reason:</label>
+                            <input
+                                type="text"
+                                value={withdrawalReason}
+                                onChange={(e) => setWithdrawalReason(e.target.value)}
+                                placeholder="Enter reason for withdrawal"
+                            />
+                        </div>
+                        <button className="btn btn-danger" onClick={addWithdrawal}>Record Withdrawal</button>
+                    </div>
+
+                    <div className="section">
+                        <h3>{currentUser}'s Recent Transactions</h3>
+                        <div className="transactions">
+                            {data.users[currentUser].transactions.slice(-10).reverse().map((transaction, index) => (
+                                <div key={index} className="transaction">
+                                    <div>
+                                        <strong>{transaction.type === 'income' ? '+' : '-'}{transaction.amount.toFixed(2)} AED</strong>
+                                        {transaction.reason && <span> - {transaction.reason}</span>}
+                                    </div>
+                                    <div>{transaction.date}</div>
+                                </div>
+                            ))}
+                            {data.users[currentUser].transactions.length === 0 && (
+                                <p>No transactions yet.</p>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        ReactDOM.render(<BudgetingApp />, document.getElementById('root'));
+    </script>
+</body>
+</html>
